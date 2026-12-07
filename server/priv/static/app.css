@@ -1,0 +1,394 @@
+/* One small stylesheet. */
+
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --fg: #1d1b18;
+  --muted: #5c574f; /* 6.9:1 on --bg */
+  --line: #d9d4ca;
+  --accent: #8a4a0e; /* 6.6:1 on --bg */
+  --danger: #a3271f; /* 7.0:1 on --bg */
+  --success-bg: #e3f1e5;
+  --problem-bg: #fbe5e3;
+  --surface: #ffffff; /* cards; every text colour passes WCAG AA on it */
+  font: 1.0625rem/1.5 system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #171614;
+    --fg: #eeebe5;
+    --muted: #b3ada3; /* 8.3:1 on --bg */
+    --line: #3a3732;
+    --accent: #e8a75c; /* 8.7:1 on --bg */
+    --danger: #ff9b91; /* 8.9:1 on --bg */
+    --success-bg: #1d3322;
+    --problem-bg: #3d1f1c;
+    --surface: #22201d;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  overflow-wrap: anywhere; /* long names and emails wrap at 320px */
+  background: var(--bg);
+  color: var(--fg);
+}
+
+header, main { max-width: 42rem; margin: 0 auto; padding: 0 1rem; }
+main { padding-bottom: 4rem; }
+main.narrow { max-width: 26rem; padding-top: 3rem; }
+
+nav[aria-label="Main"] {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+  align-items: center;
+  padding: 0.75rem 0;
+}
+.brand { font-weight: 700; margin-right: auto; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem; }
+.brand img, img.logo { image-rendering: pixelated; }
+img.logo { display: block; margin-top: 2rem; }
+#menu { display: flex; flex-wrap: wrap; column-gap: 1rem; align-items: center; }
+.menu-button { display: none; }
+/* Where the links stop fitting on one row beside the name, they fold
+   behind "Menu" and open as a column under it. */
+@media (max-width: 30rem) {
+  .menu-button { display: inline-flex; align-items: center; gap: 0.375rem; }
+  .menu-button::after { content: "▾" / ""; }
+  .menu-button[aria-expanded="true"]::after { content: "▴" / ""; }
+  #menu { display: none; flex-basis: 100%; flex-direction: column; align-items: flex-start; padding-bottom: 0.5rem; }
+  #menu.open { display: flex; }
+}
+/* 44px tall targets for nav and breadcrumb links (studio standard). */
+nav a { display: inline-block; padding: 0.625rem 0; }
+nav a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+
+h1 { font-size: 1.75rem; line-height: 1.2; margin: 1.25rem 0 1rem; }
+h1:focus { outline: none; } /* focused by script only, never by Tab */
+h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.3; margin: 2rem 0 0.75rem; }
+h3 { font-size: 1.0625rem; margin: 1.25rem 0 0.5rem; }
+
+/* Links have no underline: they never sit inside a sentence (the amber is
+   only 2.5:1 against body text, so inline links would fail WCAG 1.4.1).
+   Every link is navigation, a row or an action, so where it sits says
+   it's a link, and the colour confirms it. Regular weight: bold is kept
+   for what needs it (titles, names in lists, labels, buttons). */
+a { color: var(--accent); font-weight: 400; text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 0.15em; }
+
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 0.5rem; background: var(--bg); padding: 0.5rem; }
+
+/* A label sits close to its field (0.25rem) and fields sit apart (1rem),
+   so each reads as one group. A field's hint, even outside it, belongs
+   to it: it's pulled up under it. */
+.field { margin: 0 0 1rem; }
+.field:last-child { margin-bottom: 0; }
+form > .hint { margin: -0.75rem 0 1rem; }
+label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+input:not([type="file"]), textarea, select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.625rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--muted);
+  border-radius: 0.375rem;
+}
+/* Room for a few lines of notes, and it grows as you type where the
+   browser can (field-sizing), so a long note never hides in a scrollbox. */
+textarea { min-height: 9rem; max-height: 60vh; field-sizing: content; resize: vertical; }
+input[type="file"] { display: block; max-width: 100%; font: inherit; }
+/* The browser's "Choose file" button, styled as a neutral button (it was
+   ~24px tall and looked like nothing else in the app). */
+::file-selector-button {
+  min-height: 2.75rem;
+  margin-right: 0.75rem;
+  padding: 0.5rem 1.125rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--fg);
+  background: none;
+  border: 1px solid var(--muted);
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.125rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--bg);
+  background: var(--accent);
+  border: 1px solid transparent; /* visible in forced-colours mode */
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+/* Busy buttons use aria-disabled so they keep focus. */
+button:disabled, button[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
+button.link {
+  min-height: 2.75rem;
+  padding: 0;
+  color: var(--accent);
+  background: none;
+  font-weight: 400;
+}
+button.link:hover { text-decoration: underline; text-underline-offset: 0.15em; }
+/* Secondary and danger are outlined: danger differs from the accent by shape
+   and words, not only colour (the two have nearly the same lightness). */
+/* Outlined buttons. secondary: a constructive action (amber). neutral:
+   Cancel and other ways back (ink). danger: red, and never next to a
+   secondary, since amber and red look alike to colour-blind people. */
+button.secondary, a.button.secondary, button.neutral, a.button.neutral, button.danger {
+  background: none;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+button.neutral, a.button.neutral { border-color: var(--muted); color: var(--fg); }
+button.danger { color: var(--danger); border-color: var(--danger); margin-top: 1rem; }
+button.link.danger { border-color: transparent; margin: 0; }
+
+/* A form's button with Cancel beside it. */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+
+/* Inline "are you sure?" that replaces a delete button. */
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 1rem; }
+.confirm p { flex-basis: 100%; margin: 0; }
+.confirm button.danger { margin: 0; }
+.row .confirm { flex: 1 1 18rem; margin: 0.5rem 0; }
+
+.hint { color: var(--muted); font-size: 0.9375rem; margin: 0.25rem 0; }
+/* A thing's notes, on a card under their heading, so they read as the
+   person's own words, apart from the page. Line breaks kept; a long URL
+   wraps rather than scrolling sideways at 320px. */
+.card.notes { margin: 0 0 1.5rem; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* In the column, lined up with the page under it. */
+.notice { width: calc(100% - 2rem); max-width: 40rem; margin: 1rem auto 0; padding: 0.75rem 1rem; border-radius: 0.375rem; }
+/* Collapsed, not display: none, so the live region stays in the
+   accessibility tree and its first message is announced. */
+.notice:empty { margin: 0; padding: 0; }
+.notice.success { background: var(--success-bg); }
+.notice.problem { background: var(--problem-bg); }
+
+/* Cards: a group of stuff (lists, places, forms, folded sections).
+   Headings and page text stay on the page background. One card type,
+   outlined (Material 3): a hairline border, no shadow, same in both themes. */
+.card, .list, .places a {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.card { padding: 1rem; }
+.card > :first-child { margin-top: 0; }
+.next-step > h2:first-child { margin-top: 1rem; }
+/* A form card stands apart from the text that says what it's for. */
+form.card { margin: 1rem 0; }
+
+.list { list-style: none; padding: 0 1rem; margin: 0; }
+.list li { border-bottom: 1px solid var(--line); }
+.list li:last-child { border-bottom: 0; }
+/* Wraps at 320px, so a long email gets the whole line and its action
+   goes under it instead of both breaking mid-word. */
+.list .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: 1rem; padding: 0.5rem 0; }
+.list .row > :first-child { flex: 1 1 14rem; }
+.list .row > .thumb:first-child { flex: none; }
+/* A form card right after a list (People) gets room to breathe. */
+.list + * form.card { margin-top: 1.5rem; }
+
+/* Rows where the whole row is the link: the name reads as the link,
+   the rest is what you'd want to know before opening it. */
+.places a, .items a { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0; color: var(--fg); font-weight: 400; text-decoration: none; }
+.places a:hover, .items a:hover { text-decoration: none; }
+/* Places are a grid of cards: one column on a phone, two on wider screens. */
+.list.places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.5rem; /* 8px, as Material 3 recommends between cards */
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.list.places li { border: 0; }
+.places a { height: 100%; padding: 1rem; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+.places a:hover { border-color: var(--accent); }
+/* Pressed: a slight tint so a tap visibly lands. */
+.places a:active, .items a:active { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.places .strip { margin-top: 0.5rem; }
+.list .name { font-size: 1.125rem; font-weight: 600; color: var(--accent); }
+.list a:hover .name { text-decoration: underline; }
+.places .hint { margin: 0; }
+.items a > span:last-child { display: flex; flex-direction: column; }
+/* With a long path under the name, the thumbnail sits at the top, beside
+   the name, not halfway down the paragraph. */
+.items a:has(.where) { align-items: flex-start; }
+.strip { display: flex; gap: 0.25rem; }
+.strip img { width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: 0.25rem; }
+.thumb { width: 3.5rem; height: 3.5rem; flex: none; object-fit: cover; border-radius: 0.25rem; background: var(--line); }
+/* The answer to "where is it?", so full-strength text, not a hint. */
+.where { color: var(--fg); }
+p.where { font-size: 1.125rem; margin: -0.5rem 0 1.5rem; }
+/* A thing's answer, "In Garage › Shelf 2", is its breadcrumbs: same trail,
+   answer-sized, under the h1. */
+nav.where { display: flex; align-items: baseline; column-gap: 0.5rem; font-size: 1.125rem; margin: -0.75rem 0 1rem; }
+nav.where > span { flex: none; }
+nav.where .breadcrumbs { margin: 0; font-size: inherit; color: var(--fg); }
+
+/* A link that starts something: looks like the primary button. */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.125rem;
+  font-weight: 600;
+  color: var(--bg);
+  background: var(--accent);
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  text-decoration: none;
+}
+
+.lead { font-size: 1.125rem; }
+.steps { padding-left: 1.5rem; }
+.steps h2 { margin-top: 1.5rem; }
+.steps .later { color: var(--muted); }
+.starters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.next-step, .added:not(:empty) { margin: 1rem 0 1.5rem; padding: 0.25rem 1rem 1rem; border-radius: 0.75rem; background: var(--success-bg); }
+.next-step h2:focus { outline: none; }
+.added p { margin: 0.75rem 0 0; }
+.preview { display: block; max-width: 100%; max-height: 14rem; border-radius: 0.375rem; }
+
+.photo { display: block; max-width: 100%; max-height: 24rem; border-radius: 0.375rem; }
+.photo-link { display: block; width: fit-content; border-radius: 0.375rem; cursor: zoom-in; }
+/* The photos after the cover: thumbnails that open full size, like it. */
+.gallery { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; margin: 0.5rem 0 0; }
+.gallery a { display: block; border-radius: 0.25rem; cursor: zoom-in; }
+.gallery img { display: block; width: 5rem; height: 5rem; object-fit: cover; border-radius: 0.25rem; }
+/* Photos picked on Add, each with its Remove under it. */
+.previews { list-style: none; display: flex; flex-wrap: wrap; gap: 0.75rem; padding: 0; margin: 0.5rem 0; }
+.previews li { display: flex; flex-direction: column; align-items: flex-start; }
+.previews .preview { width: 6rem; height: 6rem; object-fit: cover; }
+/* A separate job on the same page (taking a label off): a hairline above
+   it, apart from the main action. */
+.part { margin-top: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+
+/* A quiet line that belongs to the h1 below it. Each separator stays with
+   the crumb after it, so a wrapped trail never starts a line with "›". */
+.breadcrumbs { list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; padding: 0; margin: 0.5rem 0 0; font-size: 0.9375rem; color: var(--muted); }
+.breadcrumbs li { display: flex; align-items: baseline; }
+.breadcrumbs li + li::before { content: "›" / ""; padding-right: 0.5rem; }
+nav[aria-label="Breadcrumb"] + h1,
+nav[aria-label="Breadcrumb"] + .title > h1 { margin-top: 0; }
+
+/* A thing's or place's title with "More" at its end. The menu opens in
+   the flow under it, like the main menu, so it never covers the page. */
+.title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1rem; }
+.title > h1 { flex: 1 1 0; min-width: 0; }
+.more-button { flex: none; display: inline-flex; align-items: center; gap: 0.375rem; }
+.more-button::after { content: "▾" / ""; }
+.more-button[aria-expanded="true"]::after { content: "▴" / ""; }
+.list.more { flex-basis: 100%; margin-bottom: 1rem; }
+.more a { display: block; padding: 0.625rem 0; }
+
+/* A folded-away form, for a rarer add ("Add a place"): closed, a quiet
+   line like a link button, with the ▸ every fold has; open, the form
+   appears on a card below it. Folds in a row sit together. */
+details.add { margin-top: 1rem; }
+details.add + details.add { margin-top: 0; }
+details.add > summary { display: inline-flex; list-style: none; color: var(--accent); }
+details.add > summary:hover { text-decoration: underline; text-underline-offset: 0.15em; }
+details.add > summary::-webkit-details-marker { display: none; }
+details.add[open] > :not(summary) {
+  margin-top: 0.5rem;
+  padding: 0.25rem 1rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+summary { cursor: pointer; font-weight: 400; min-height: 2.75rem; display: flex; align-items: center; }
+/* Flex hides the native triangle, and without it a fold looks like a
+   heading, not something that opens. Hidden from screen readers:
+   they already say "collapsed" or "expanded". */
+summary::before { content: "▸" / ""; width: 1.25rem; flex: none; }
+details[open] > summary::before { content: "▾" / ""; }
+summary::-webkit-details-marker { display: none; }
+
+/* Search on every page, under the nav. The header is divided from the page
+   by space, not lines: the field sits close to the nav (1rem) and twice as
+   far from the page (1rem here plus the page's own top margin). */
+.search-bar { position: relative; padding: 0.25rem 0 1rem; }
+/* The Ctrl K hint inside the field's right end. Only where there's a
+   keyboard (a fine pointer), and only while the placeholder shows. */
+.search-bar kbd {
+  position: absolute;
+  right: 0.75rem;
+  top: calc(0.25rem + 1.375rem);
+  translate: 0 -50%;
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search-bar input:focus + kbd,
+.search-bar input:not(:placeholder-shown) + kbd { display: none; }
+@media not (pointer: fine) { .search-bar kbd { display: none; } }
+input::placeholder { color: var(--muted); opacity: 1; }
+
+/* Read by screen readers, not shown. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .notice, details[open] > :not(summary) { animation: fade-in 150ms ease-out; }
+  @keyframes fade-in { from { opacity: 0; } }
+}
+
+/* Labels: a number and a QR code, at real size on
+   screen too. Paper is white in both themes. 5mm inside each label keeps
+   the print clear of the sheet's edge, which printers can't reach. */
+.label {
+  box-sizing: border-box;
+  width: 70mm;
+  height: 36mm;
+  padding: 5mm;
+  display: flex;
+  align-items: flex-start;
+  gap: 3mm;
+  background: #fff;
+  color: #000;
+  font-size: 32pt;
+  font-weight: 700;
+  line-height: 1;
+}
+.label img { width: 26mm; height: 26mm; flex: none; }
+/* The number and its animal at the top, a line to write a name on at the
+   bottom. The QR code has a quiet zone of about 3mm inside its image, so
+   the 3mm padding lines both up with the code's edges. */
+.label-text { flex: 1; height: 100%; box-sizing: border-box; padding: 3mm 0; display: flex; flex-direction: column; justify-content: space-between; }
+.label .write-on { border-bottom: 0.3mm solid #000; }
+/* 31mm beside the code holds "48 🐨" at 32pt, "148 🐨" at 26pt and
+   "1048 🐨" at 22pt. */
+.label-text { min-width: 0; white-space: nowrap; }
+.label .three-digits { font-size: 26pt; }
+.label .four-digits { font-size: 22pt; }
+.label-sample { margin-bottom: 0.75rem; }
+.label-sample .label { border: 1px dashed var(--muted); border-radius: 0.375rem; }
+.sheet { display: none; }
+
+/* Printing is only for labels: Avery 3475, an A4 sheet of 3 × 8 labels
+   with 4.5mm above and below them and none at the sides. */
+@page { size: A4; margin: 0; }
+@media print {
+  body { background: #fff; }
+  body :not(.sheet, .sheet *, :has(.sheet)) { display: none; }
+  main { max-width: none; margin: 0; padding: 0; }
+  /* Each sheet on its own page, so every page lines up with the paper. */
+  .sheet { display: grid; list-style: none; margin: 0; padding: 4.5mm 0 0; width: 210mm; grid-template-columns: repeat(3, 70mm); break-after: page; }
+  .sheet:last-child { break-after: auto; }
+}

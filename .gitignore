@@ -1,0 +1,10 @@
+build/
+*.beam
+erl_crash.dump
+/server/priv/static/client.js
+/data
+/server/data
+/client/.lustre
+.env
+/tools/node_modules
+/tools/shots
