@@ -111,7 +111,7 @@ pub fn verify_code(
   )
   use <- bool.guard(attempts > max_attempts, Error(TooManyAttempts))
   use <- bool.guard(
-    tokens.hash(string.trim(code)) != code_hash,
+    tokens.hash(account.normalise_code(code)) != code_hash,
     Error(CodeExpiredOrInvalid),
   )
   use _ <- result.try(

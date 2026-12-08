@@ -20,6 +20,15 @@ pub fn the_right_code_signs_in_test() {
   assert string.starts_with(cookie, web.session_cookie <> "=")
 }
 
+/// Mail apps and password managers may paste the code with a space or a
+/// dash in the middle. It's still the right code.
+pub fn a_code_pasted_with_a_space_signs_in_test() {
+  use ctx <- test_app.with
+  test_app.give_code(ctx, "a@example.com", "123456")
+
+  assert verify(ctx, "a@example.com", " 123 456 ").status == 200
+}
+
 /// The proxy in front of the app ends HTTPS, so the app may only see
 /// plain HTTP. The cookie must still be `Secure` (and `HttpOnly`), or it
 /// could travel unencrypted. Wisp leaves `Secure` off only for

@@ -278,7 +278,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           }
           #(
             Model(..model, session: SignedOut(AskCode(email), Idle, notice)),
-            effect.none(),
+            sync_title(),
           )
         }
         Error(code) -> #(
@@ -319,7 +319,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         Error(_), _ -> #(model, effect.none())
       }
 
-    UserClickedUseAnotherEmail -> #(signed_out(model), effect.none())
+    UserClickedUseAnotherEmail -> #(signed_out(model), sync_title())
 
     UserClickedSignOut -> #(
       model,
@@ -1005,27 +1005,35 @@ fn view_sign_in(
   status: Save,
   notice: Notice,
 ) -> Element(Msg) {
-  let form = case step {
-    AskEmail ->
-      html.form([event.on_submit(UserSubmittedEmail)], [
+  // The code step gets its own heading: it's the moment to switch to the
+  // mail app, and "Sign in" again would read as nothing happened (D7).
+  let #(heading, content) = case step {
+    AskEmail -> #("Sign in to lexibox", [
+      html.form([attr.class("card"), event.on_submit(UserSubmittedEmail)], [
         text_field("email", "email", "Email", "", [
           attr.type_("email"),
           attr.autocomplete("email"),
           attr.required(True),
           attr.autofocus(True),
+          attr.aria_describedby("email-hint"),
+        ]),
+        html.p([attr.id("email-hint"), attr.class("hint")], [
+          html.text("No password: we email you a code to sign in with."),
         ]),
         submit("Email me a code", status),
-      ])
-    AskCode(email) ->
-      html.div([], [
-        html.p([], [
-          html.text(
-            "If "
-            <> email
-            <> " has been invited, a 6-digit code is on its way. It works for 10 minutes.",
-          ),
-        ]),
-        html.form([event.on_submit(UserSubmittedCode(email, _))], [
+      ]),
+    ])
+    AskCode(email) -> #("Check your email", [
+      html.p([], [
+        html.text("If "),
+        html.strong([], [html.text(email)]),
+        html.text(
+          " has been invited, a 6-digit code is on its way. It works for 10 minutes.",
+        ),
+      ]),
+      html.form(
+        [attr.class("card"), event.on_submit(UserSubmittedCode(email, _))],
+        [
           text_field("code", "code", "Code", "", [
             attr.inputmode("numeric"),
             attr.autocomplete("one-time-code"),
@@ -1033,7 +1041,9 @@ fn view_sign_in(
             attr.autofocus(True),
           ]),
           submit("Sign in", status),
-        ]),
+        ],
+      ),
+      html.div([attr.class("actions")], [
         html.button(
           [
             attr.type_("button"),
@@ -1051,7 +1061,8 @@ fn view_sign_in(
           ],
           [html.text("Use another email")],
         ),
-      ])
+      ]),
+    ])
   }
   html.main([attr.id("main"), attr.class("narrow")], [
     html.img([
@@ -1061,9 +1072,9 @@ fn view_sign_in(
       attr.height(64),
       attr.class("logo"),
     ]),
-    html.h1([attr.tabindex(-1)], [html.text("Sign in to lexibox")]),
+    html.h1([attr.tabindex(-1)], [html.text(heading)]),
     view_notice(notice),
-    form,
+    ..content
   ])
 }
 

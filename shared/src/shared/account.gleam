@@ -21,6 +21,12 @@ pub fn normalise_email(email: String) -> String {
   email |> string.trim |> string.lowercase
 }
 
+/// A pasted or typed code may come as "123 456" or "123-456": only the
+/// digits count, so formatting never costs one of the few tries.
+pub fn normalise_code(code: String) -> String {
+  code |> string.replace(" ", "") |> string.replace("-", "") |> string.trim
+}
+
 pub fn user_to_json(user: User) -> Json {
   json.object([
     #("id", json.string(user.id)),
