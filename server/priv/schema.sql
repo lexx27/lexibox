@@ -87,3 +87,20 @@ create index if not exists photos_item_idx on photos (item_id, id);
 insert or ignore into photos (item_id, file)
   select id, photo from items where photo is not null;
 update items set photo = null where photo is not null;
+
+-- Who sees which places. Someone sees a place they were given, every
+-- place inside it, and the things in all of them; nothing else
+-- (shared/inventory.visible). Whoever makes a top-level place is given it.
+create table if not exists access (
+  user_id text not null references users (id) on delete cascade,
+  location_id text not null references locations (id) on delete cascade,
+  primary key (user_id, location_id)
+);
+
+-- From before access was per place, when everyone saw everything: give
+-- everyone every top-level place, so nothing disappears. Only while
+-- nobody has been given anything, so it happens once.
+insert into access (user_id, location_id)
+  select users.id, locations.id from users, locations
+  where locations.parent_id is null
+    and not exists (select 1 from access);

@@ -1,6 +1,6 @@
 # lexibox
 
-Where is my stuff? A small household inventory: places inside places (a garage, a shelf, a box), things in places, photos of each thing, files such as receipts and warranties, and search. Print sheets of numbered labels with QR codes, stick one on a box, and scanning it with a phone opens that box, or offers to add it. Several people can sign in with a code sent to their email, and they all share one inventory.
+Where is my stuff? A small household inventory: places inside places (a garage, a shelf, a box), things in places, photos of each thing, files such as receipts and warranties, and search. Print sheets of numbered labels with QR codes, stick one on a box, and scanning it with a phone opens that box, or offers to add it. Several people can sign in with a code sent to their email. Each sees only the places shared with them, and everything inside those.
 
 ![The home page: recently added things, each with where it is, and the places they're in.](screenshot.png)
 
@@ -14,7 +14,7 @@ Needs Gleam, Erlang and `watchexec`.
 2. `./dev.sh`, then open http://localhost:3000.
 3. Sign in with your address. Without SMTP set up, the code is printed in the terminal.
 
-Invite others from the People page.
+Invite others from the People page, sharing a place with each. Anyone can share a place they see from its More menu: Who can see this.
 
 ## Run it on a server (how-to)
 

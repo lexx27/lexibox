@@ -3,7 +3,6 @@
 import gleam/dynamic/decode
 import gleam/http
 import login
-import shared/account
 import web.{type Context}
 import wisp.{type Request, type Response}
 
@@ -26,7 +25,7 @@ pub fn verify(req: Request, ctx: Context) -> Response {
   use #(email, code) <- web.decode_body(req, decoder)
   case login.verify_code(ctx.db, email, code) {
     Ok(#(user, token)) ->
-      web.json_ok(account.user_to_json(user))
+      web.json_ok(web.me_json(ctx, user))
       |> wisp.set_cookie(
         req,
         web.session_cookie,
@@ -41,7 +40,7 @@ pub fn verify(req: Request, ctx: Context) -> Response {
 pub fn me(req: Request, ctx: Context) -> Response {
   use <- wisp.require_method(req, http.Get)
   use user <- web.require_user(req, ctx)
-  web.json_ok(account.user_to_json(user))
+  web.json_ok(web.me_json(ctx, user))
 }
 
 pub fn logout(req: Request, ctx: Context) -> Response {

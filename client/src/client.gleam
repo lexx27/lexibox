@@ -24,10 +24,10 @@ import modem
 import route.{
   type Route, AddPage, DeleteItemPage, DeleteLocationPage, EditItemPage,
   EditLocationPage, HomePage, ItemFilesPage, ItemPage, ItemPhotosPage, LabelPage,
-  LabelsPage, LocationLabelPage, LocationPage, NewPlacePage, NotFoundPage,
-  PeoplePage,
+  LabelsPage, LocationLabelPage, LocationPage, LocationPeoplePage, NewPlacePage,
+  NotFoundPage, PeoplePage,
 }
-import shared/account.{type User}
+import shared/account.{type Sharing, type User}
 import shared/inventory.{type Inventory, type Item, type Location, Inventory}
 import shared/labels
 
@@ -51,8 +51,14 @@ pub type Model {
     /// labels link to it.
     origin: String,
     session: Session,
+    /// The `ADMIN_EMAIL` person: the only one who invites and removes
+    /// people.
+    admin: Bool,
     inventory: Remote(Inventory),
     people: Remote(List(User)),
+    /// Everyone else, and how they see the place on its "Who can see
+    /// this" page.
+    sharing: Remote(List(Sharing)),
     search: String,
     /// The search shortcut as written on this computer, for its hint.
     search_shortcut: String,
@@ -136,8 +142,10 @@ fn init(search_shortcut: String) -> #(Model, Effect(Msg)) {
       route:,
       origin:,
       session: Checking,
+      admin: False,
       inventory: Loading,
       people: Loading,
+      sharing: Loading,
       search: "",
       search_shortcut:,
       save: Idle,
@@ -181,6 +189,9 @@ pub opaque type Msg {
   ApiSignedOut(api.Reply)
   ApiReturnedInventory(api.Reply)
   ApiReturnedPeople(api.Reply)
+  ApiReturnedSharing(api.Reply)
+  /// Who's given the place itself, from its "Who can see this" page.
+  UserSubmittedSharing(location: Location, fields: Fields)
   UserTypedSearch(String)
   UserSubmittedNewLocation(parent_id: Option(String), fields: Fields)
   UserSubmittedLocation(id: String, fields: Fields)
@@ -244,8 +255,8 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     ApiReturnedMe(reply) ->
-      case api.decode(reply, account.user_decoder()) {
-        Ok(user) -> signed_in(model, user)
+      case api.decode(reply, me_decoder()) {
+        Ok(#(user, admin)) -> signed_in(model, user, admin)
         Error(_) -> #(signed_out(model), sync_title())
       }
 
@@ -310,8 +321,8 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
 
     ApiVerifiedCode(reply) ->
-      case api.decode(reply, account.user_decoder()), model.session {
-        Ok(user), _ -> signed_in(model, user)
+      case api.decode(reply, me_decoder()), model.session {
+        Ok(#(user, admin)), _ -> signed_in(model, user, admin)
         Error(code), SignedOut(step:, ..) -> #(
           Model(..model, session: SignedOut(step, Idle, Problem(explain(code)))),
           effect.none(),
@@ -349,6 +360,41 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           effect.none(),
         )
       }
+
+    ApiReturnedSharing(reply) ->
+      case api.decode(reply, decode.list(account.sharing_decoder())) {
+        Ok(sharing) -> #(
+          Model(..model, sharing: Loaded(sharing)),
+          effect.none(),
+        )
+        Error(code) -> #(
+          Model(..model, sharing: Failed(explain(code))),
+          effect.none(),
+        )
+      }
+
+    UserSubmittedSharing(location:, fields:) -> {
+      let user_ids =
+        list.filter_map(fields, fn(field) {
+          case field {
+            #("user", id) -> Ok(id)
+            _ -> Error(Nil)
+          }
+        })
+      saving(
+        model,
+        api.send(
+          http.Put,
+          "/api/locations/" <> location.id <> "/people",
+          Some(json.object([#("user_ids", json.array(user_ids, json.string))])),
+          ApiSaved(
+            "Saved who can see " <> location.name <> ".",
+            GoTo(LocationPage(location.id)),
+            _,
+          ),
+        ),
+      )
+    }
 
     UserTypedSearch(search) -> #(Model(..model, search:), effect.none())
 
@@ -627,7 +673,12 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         api.send(
           http.Post,
           "/api/people",
-          Some(json.object([#("email", json.string(field(fields, "email")))])),
+          Some(
+            json.object([
+              #("email", json.string(field(fields, "email"))),
+              #("location_id", json.string(field(fields, "location_id"))),
+            ]),
+          ),
           ApiSaved(
             field(fields, "email") <> " can now sign in.",
             FocusOn("invite-email"),
@@ -812,9 +863,16 @@ fn added(model: Model, item: Item, notice: Notice) -> #(Model, Effect(Msg)) {
   )
 }
 
-fn signed_in(model: Model, user: User) -> #(Model, Effect(Msg)) {
+/// `/api/me`: who's signed in, and whether they're the admin.
+fn me_decoder() -> decode.Decoder(#(User, Bool)) {
+  use user <- decode.then(account.user_decoder())
+  use admin <- decode.optional_field("admin", False, decode.bool)
+  decode.success(#(user, admin))
+}
+
+fn signed_in(model: Model, user: User, admin: Bool) -> #(Model, Effect(Msg)) {
   #(
-    Model(..model, session: SignedIn(user), notice: NoNotice),
+    Model(..model, session: SignedIn(user), admin:, notice: NoNotice),
     load_page_data(model.route),
   )
 }
@@ -830,8 +888,10 @@ fn signed_out(model: Model) -> Model {
   Model(
     ..model,
     session: SignedOut(AskEmail, Idle, NoNotice),
+    admin: False,
     inventory: Loading,
     people: Loading,
+    sharing: Loading,
     save: Idle,
   )
 }
@@ -854,6 +914,11 @@ fn load_page_data(route: Route) -> Effect(Msg) {
   case route {
     PeoplePage ->
       effect.batch([inventory, api.get("/api/people", ApiReturnedPeople)])
+    LocationPeoplePage(id) ->
+      effect.batch([
+        inventory,
+        api.get("/api/locations/" <> id <> "/people", ApiReturnedSharing),
+      ])
     _ -> inventory
   }
 }
@@ -980,13 +1045,16 @@ fn explain(code: String) -> String {
     "would_cycle" ->
       "A place can't go inside itself or inside one of its own places."
     "not_empty" -> "Empty this place first: move or delete what's inside it."
-    "not_found" -> "That's gone. Someone may have deleted it."
+    // A place or thing they can't see answers a bare 404.
+    "not_found" | "status_404" ->
+      "That's gone. Someone may have deleted it, or stopped sharing it with you."
     "label_taken" ->
       "That label is already on something, or that place already has a label. Take its label off first."
     "unsupported_image" -> "Use a JPEG, PNG, WebP or AVIF photo."
     "unsupported_file" -> "Use a PDF, or a JPEG, PNG, WebP or AVIF picture."
     "too_big" -> "That file is too big. The limit is 15 MB."
     "cannot_remove_self" -> "You can't remove yourself."
+    "not_admin" -> "Only the admin can invite or remove people."
     "network" -> "Can't reach lexibox. Check your connection and try again."
     _ -> "Something went wrong (" <> code <> "). Try again."
   }
@@ -1125,7 +1193,10 @@ fn view_app(model: Model, user: User) -> Element(Msg) {
         ),
         html.div([attr.id("menu"), attr.classes([#("open", model.menu)])], [
           nav_link(LabelsPage, "Labels", model.route == LabelsPage),
-          nav_link(PeoplePage, "People", model.route == PeoplePage),
+          case model.admin {
+            True -> nav_link(PeoplePage, "People", model.route == PeoplePage)
+            False -> element.none()
+          },
           html.button(
             [
               attr.type_("button"),
@@ -1253,7 +1324,10 @@ fn view_page(
     DeleteItemPage(id) ->
       with_item(inventory, id, view_delete_item(model, inventory, _))
     AddPage(_) -> view_add(model, inventory)
-    PeoplePage -> view_people(model, user)
+    PeoplePage if model.admin -> view_people(model, user, inventory)
+    PeoplePage -> view_not_found()
+    LocationPeoplePage(id) ->
+      with_location(inventory, id, view_location_people(model, inventory, _))
     NotFoundPage -> view_not_found()
   }
 }
@@ -1611,6 +1685,7 @@ fn view_location(
         Some(number) -> "Reprint or take off label " <> int.to_string(number)
         None -> "Put a label on"
       }),
+      #(LocationPeoplePage(location.id), "Who can see this"),
       #(DeleteLocationPage(location.id), "Delete this place"),
     ]),
     case place_summary(list.length(items), all, list.length(places)) {
@@ -1713,6 +1788,85 @@ fn view_new_place(
       ]),
     ],
   )
+}
+
+/// Who sees the place: those given it, and those given a place it's in.
+/// Ticking someone gives them this place and everything inside it.
+fn view_location_people(
+  model: Model,
+  inventory: Inventory,
+  location: Location,
+) -> List(Element(Msg)) {
+  list.append(
+    place_task_title(inventory, location, "Who can see " <> location.name),
+    [
+      html.p([], [
+        html.text(
+          "Whoever can see it also sees every place inside it and everything in them.",
+        ),
+      ]),
+      case model.sharing {
+        Loading -> html.p([], [html.text("Loading…")])
+        Failed(problem) -> html.p([], [html.text(problem)])
+        Loaded([]) ->
+          html.p([attr.class("hint")], [
+            html.text("Nobody else can sign in yet. The admin invites people."),
+          ])
+        Loaded(people) ->
+          keyed_form(model, "sharing-" <> location.id, [
+            html.form(
+              [
+                attr.class("card"),
+                event.on_submit(UserSubmittedSharing(location, _)),
+              ],
+              [
+                html.fieldset([], [
+                  html.legend([], [html.text("Share it with")]),
+                  html.ul(
+                    [attr.class("checks")],
+                    list.map(people, view_sharing),
+                  ),
+                ]),
+                submit_or_cancel(
+                  "Save who can see it",
+                  model.save,
+                  LocationPage(location.id),
+                ),
+              ],
+            ),
+          ])
+      },
+    ],
+  )
+}
+
+/// Someone who sees it through a place it's in can't be unticked here:
+/// that's changed on the place they were given, which may be one you
+/// don't see, so it isn't named.
+fn view_sharing(person: Sharing) -> Element(Msg) {
+  case person.access {
+    inventory.Above ->
+      html.li([], [
+        html.p([], [
+          html.text(person.email),
+          html.span([attr.class("hint")], [
+            html.text(" already sees it, through a place it's in"),
+          ]),
+        ]),
+      ])
+    access ->
+      html.li([], [
+        html.label([], [
+          html.input([
+            attr.type_("checkbox"),
+            attr.name("user"),
+            attr.value(person.id),
+            attr.default_checked(access == inventory.Given),
+          ]),
+          html.text(person.email),
+        ]),
+      ])
+  }
 }
 
 /// With a label: it at real size, as it prints, to reprint or take off.
@@ -2600,11 +2754,17 @@ fn view_item_list(
 
 // People ---------------------------------------------------------------------
 
-fn view_people(model: Model, user: User) -> List(Element(Msg)) {
+fn view_people(
+  model: Model,
+  user: User,
+  inventory: Inventory,
+) -> List(Element(Msg)) {
   [
     heading("People"),
     html.p([], [
-      html.text("Everyone here can sign in and change everything."),
+      html.text(
+        "Each person sees only the places shared with them, and everything inside. Share more from a place's More menu: Who can see this.",
+      ),
     ]),
     case model.people {
       Loading -> html.p([], [html.text("Loading…")])
@@ -2653,6 +2813,19 @@ fn view_people(model: Model, user: User) -> List(Element(Msg)) {
         ]),
         html.p([attr.class("hint")], [
           html.text("They sign in with this address. No email is sent now."),
+        ]),
+        location_select(
+          "invite-place",
+          "Share a place with them",
+          "location_id",
+          inventory.locations,
+          fn(_) { True },
+          None,
+          None,
+          [attr.required(True)],
+        ),
+        html.p([attr.class("hint")], [
+          html.text("They'll see it and everything inside it."),
         ]),
         submit("Invite", model.save),
       ]),

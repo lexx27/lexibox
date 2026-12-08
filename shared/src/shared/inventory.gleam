@@ -182,6 +182,69 @@ pub fn would_cycle(
   }
 }
 
+// Access ---------------------------------------------------------------------
+
+/// How someone sees a place. `roots` are the places given to them: each
+/// one, the places inside it and the things in all of them.
+pub type Access {
+  /// The place itself was given to them.
+  Given
+  /// A place it's in was given to them.
+  Above
+  NoAccess
+}
+
+pub fn access(
+  locations: List(Location),
+  roots: List(String),
+  id: String,
+) -> Access {
+  case list.contains(roots, id), sees(locations, roots, id) {
+    True, _ -> Given
+    False, True -> Above
+    False, False -> NoAccess
+  }
+}
+
+/// One of `roots` is `id` or a place it's in.
+pub fn sees(
+  locations: List(Location),
+  roots: List(String),
+  id: String,
+) -> Bool {
+  path(locations, id) |> list.any(fn(l) { list.contains(roots, l.id) })
+}
+
+/// What someone given `roots` sees, and nothing else. A given place whose
+/// parent they don't see is top-level for them, so their paths start at
+/// what they were given.
+pub fn visible(inventory: Inventory, roots: List(String)) -> Inventory {
+  let locations =
+    list.filter(inventory.locations, fn(l) {
+      sees(inventory.locations, roots, l.id)
+    })
+  let ids = list.map(locations, fn(l) { l.id })
+  let locations =
+    list.map(locations, fn(l) {
+      case l.parent_id {
+        Some(parent) ->
+          case list.contains(ids, parent) {
+            True -> l
+            False -> Location(..l, parent_id: None)
+          }
+        None -> l
+      }
+    })
+  let items =
+    list.filter(inventory.items, fn(i) { list.contains(ids, i.location_id) })
+  let item_ids = list.map(items, fn(i) { i.id })
+  let attachments =
+    list.filter(inventory.attachments, fn(a) {
+      list.contains(item_ids, a.item_id)
+    })
+  Inventory(locations:, items:, attachments:)
+}
+
 /// Items whose name, notes, location path or file names contain every
 /// word of `query` (so "warranty" finds the things that have one),
 /// ignoring case and Greek accents (see `fold`).

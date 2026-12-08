@@ -131,18 +131,18 @@ pub fn a_photo_over_the_size_limit_is_refused_test() {
 
 // People -----------------------------------------------------------------------
 
-/// Otherwise the last person could lock everyone out.
-pub fn nobody_can_remove_themselves_test() {
+/// Otherwise the admin could lock everyone out.
+pub fn the_admin_cannot_remove_themselves_test() {
   use ctx <- test_app.with
   let me =
     simulate.browser_request(http.Get, "/api/me")
-    |> test_app.as_user(ctx, "a@example.com")
+    |> test_app.as_user(ctx, test_app.admin)
     |> test_app.send(ctx)
     |> test_app.field("id")
 
   let response =
     simulate.browser_request(http.Delete, "/api/people/" <> me)
-    |> test_app.as_user(ctx, "a@example.com")
+    |> test_app.as_user(ctx, test_app.admin)
     |> test_app.send(ctx)
 
   assert response.status == 409

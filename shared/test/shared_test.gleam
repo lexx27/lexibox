@@ -127,3 +127,35 @@ pub fn a_file_name_loses_its_folder_and_is_never_empty_test() {
   assert inventory.clean_file_name(" scans/manual.pdf ") == "manual.pdf"
   assert inventory.clean_file_name("  ") == "File"
 }
+
+// Access -----------------------------------------------------------------------
+
+pub fn a_given_place_shows_with_everything_inside_and_nothing_else_test() {
+  let attic = Location("a", "Attic", Some("h"), None)
+  let drill = Item("d", "Drill", "", "s", [])
+  let lamp = Item("l", "Lamp", "", "a", [])
+  let everything =
+    Inventory(
+      locations: [house, garage, shelf, attic],
+      items: [drill, lamp],
+      attachments: [
+        Attachment("r", "d", "receipt.pdf"),
+        Attachment("m", "l", "manual.pdf"),
+      ],
+    )
+
+  let seen = inventory.visible(everything, ["g"])
+
+  // The garage is top-level for them: they don't see the house.
+  assert seen.locations == [Location(..garage, parent_id: None), shelf]
+  assert seen.items == [drill]
+  assert seen.attachments == [Attachment("r", "d", "receipt.pdf")]
+}
+
+pub fn access_says_whether_a_place_was_given_or_one_above_it_test() {
+  let locations = [house, garage, shelf]
+  assert inventory.access(locations, ["g"], "g") == inventory.Given
+  assert inventory.access(locations, ["g"], "s") == inventory.Above
+  assert inventory.access(locations, ["g"], "h") == inventory.NoAccess
+  assert inventory.access(locations, [], "s") == inventory.NoAccess
+}

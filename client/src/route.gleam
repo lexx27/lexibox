@@ -16,6 +16,8 @@ pub type Route {
   NewPlacePage(in: String)
   LocationLabelPage(id: String)
   DeleteLocationPage(id: String)
+  /// Who can see the place, and sharing it.
+  LocationPeoplePage(id: String)
   /// Printing sheets of labels.
   LabelsPage
   /// Where a printed label's QR code leads: the place it's on, or a way to
@@ -40,6 +42,7 @@ pub fn from_uri(uri: Uri) -> Route {
     ["locations", id, "new"] -> NewPlacePage(id)
     ["locations", id, "label"] -> LocationLabelPage(id)
     ["locations", id, "delete"] -> DeleteLocationPage(id)
+    ["locations", id, "people"] -> LocationPeoplePage(id)
     ["labels"] -> LabelsPage
     ["l", number] ->
       case int.parse(number) {
@@ -65,6 +68,7 @@ pub fn to_path(route: Route) -> String {
     NewPlacePage(id) -> "/locations/" <> id <> "/new"
     LocationLabelPage(id) -> "/locations/" <> id <> "/label"
     DeleteLocationPage(id) -> "/locations/" <> id <> "/delete"
+    LocationPeoplePage(id) -> "/locations/" <> id <> "/people"
     LabelsPage -> "/labels"
     // Short, so the QR code on the label stays coarse and easy to scan.
     LabelPage(number) -> "/l/" <> int.to_string(number)

@@ -25,6 +25,7 @@ pub fn handle_request(req: Request, ctx: Context) -> Response {
     ["api", "inventory"] -> inventory_api.everything(req, ctx)
     ["api", "locations"] -> inventory_api.create_location(req, ctx)
     ["api", "locations", id] -> inventory_api.location(req, ctx, id)
+    ["api", "locations", id, "people"] -> people_api.of_place(req, ctx, id)
     ["api", "items"] -> inventory_api.create_item(req, ctx)
     ["api", "items", id] -> inventory_api.item(req, ctx, id)
     ["api", "items", id, "photos"] -> inventory_api.add_photo(req, ctx, id)

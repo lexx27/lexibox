@@ -153,7 +153,10 @@ async function seed(withOnePlace) {
 
   const storage = await place("Storage room behind the boiler, top shelf on the left");
   const box = await place("Box of Christmas decorations from grandma", storage);
-  await api("POST", "/api/people", { email: "someone.with.a.long.address@example.com" });
+  await api("POST", "/api/people", {
+    email: "someone.with.a.long.address@example.com",
+    location_id: storage.id,
+  });
 
   const lights = await thing(
     "Christmas lights (the warm white ones)",
@@ -268,6 +271,14 @@ async function seed(withOnePlace) {
     ["label-on", "/l/1"],
     ["place-labelled", `/locations/${box.id}/label`],
     ["people", "/people"],
+    // Given the storage room: ticked there, and "through a place" in the box.
+    ["place-people", `/locations/${storage.id}/people`],
+    ["place-people-above", `/locations/${box.id}/people`],
+    ["place-shared", `/locations/${empty.id}/people`, async (page) => {
+      await page.getByRole("checkbox", { name: "someone.with.a.long.address@example.com" }).click();
+      await page.getByRole("button", { name: "Save who can see it" }).click();
+      await page.getByText("Saved who can see Shelf 3.").waitFor();
+    }],
     // Narrow screens fold the links behind "Menu"; wide ones never show it.
     ["menu", "/labels", async (page) => {
       const menu = page.getByRole("button", { name: "Menu" });

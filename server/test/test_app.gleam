@@ -7,7 +7,7 @@ import gleam/bit_array
 import gleam/crypto
 import gleam/dynamic/decode
 import gleam/json
-import gleam/option.{None}
+import gleam/option.{None, Some}
 import router
 import simplifile
 import sqlight
@@ -17,6 +17,9 @@ import users
 import web.{type Context, Context}
 import wisp.{type Request, type Response}
 import wisp/simulate
+
+/// `ADMIN_EMAIL` in the tests.
+pub const admin = "admin@example.com"
 
 pub fn with(run: fn(Context) -> a) -> a {
   let data_dir =
@@ -30,7 +33,7 @@ pub fn with(run: fn(Context) -> a) -> a {
       port: 0,
       data_dir:,
       secret_key_base: None,
-      admin_email: None,
+      admin_email: Some(admin),
       email: Console,
     )
   let result =

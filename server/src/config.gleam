@@ -8,8 +8,8 @@
 //// - `SECRET_KEY_BASE`: signs session cookies. Keep it stable or everyone
 ////   is signed out on restart. If unset, a random one is used, with a
 ////   warning.
-//// - `ADMIN_EMAIL`: added as a user at start-up, so there's someone to sign
-////   in and invite the rest. Optional once a user exists.
+//// - `ADMIN_EMAIL`: added as a user at start-up. The only person who can
+////   invite and remove people, so without it nobody can.
 //// - `EMAIL_PROVIDER`: `console` (default, prints to stdout) or `smtp`,
 ////   which needs `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`,
 ////   `SMTP_PASSWORD`, `SMTP_FROM`.
