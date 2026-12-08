@@ -2,14 +2,40 @@
 
 import { toList } from "./gleam.mjs";
 
-export function upload(method, path, file, done) {
-  fetch(path, {
-    method,
-    headers: { "content-type": file.type },
-    body: file,
-  })
+export function upload(method, path, file, isPhoto, done) {
+  (isPhoto ? shrink(file) : Promise.resolve(file))
+    .then((body) =>
+      fetch(path, { method, headers: { "content-type": body.type }, body }),
+    )
     .then((response) => response.text().then((body) => done(response.status, body)))
     .catch(() => done(0, ""));
+}
+
+// A phone photo is 4-8 MB. Redrawn at most 2048 px on its long edge as a
+// JPEG it's a few hundred KB and still sharp enough to read a serial
+// number, so it uploads quickly over mobile data and pages stay light.
+// Redrawing also drops the photo's metadata, including where it was taken.
+// createImageBitmap follows the camera's rotation tag. If the browser can't
+// decode it, or the result isn't smaller, the original is sent.
+const longestEdge = 2048;
+
+async function shrink(file) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, longestEdge / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff"; // JPEG has no transparency
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const jpeg = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+    return jpeg && jpeg.size < file.size ? jpeg : file;
+  } catch {
+    return file;
+  }
 }
 
 export function focus(id) {

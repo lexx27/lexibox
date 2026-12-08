@@ -52,32 +52,40 @@ pub fn get(path: String, to_msg: fn(Reply) -> msg) -> Effect(msg) {
 
 /// Sends the files the person picked (browser `File`s) one at a time, each
 /// as the raw body, so they arrive in the order picked. Stops at the first
-/// that fails and answers its reply.
+/// that fails and answers its reply. Photos are made smaller first (see
+/// `shrink` in `browser.mjs`); other files are sent as they are.
 pub fn upload(
   method: Method,
   path: String,
   files: List(Dynamic),
-  to_msg: fn(Reply) -> msg,
+  photos photos: Bool,
+  to_msg to_msg: fn(Reply) -> msg,
 ) -> Effect(msg) {
   use dispatch <- effect.from
-  upload_each(http.method_to_string(method), path, files, Ok(""), fn(reply) {
-    dispatch(to_msg(reply))
-  })
+  upload_each(
+    http.method_to_string(method),
+    path,
+    files,
+    photos,
+    Ok(""),
+    fn(reply) { dispatch(to_msg(reply)) },
+  )
 }
 
 fn upload_each(
   method: String,
   path: String,
   files: List(Dynamic),
+  photos: Bool,
   last: Reply,
   done: fn(Reply) -> Nil,
 ) -> Nil {
   case files {
     [] -> done(last)
     [file, ..rest] ->
-      do_upload(method, path, file, fn(status, body) {
+      do_upload(method, path, file, photos, fn(status, body) {
         case reply(status, body) {
-          Ok(_) as ok -> upload_each(method, path, rest, ok, done)
+          Ok(_) as ok -> upload_each(method, path, rest, photos, ok, done)
           Error(_) as error -> done(error)
         }
       })
@@ -89,6 +97,7 @@ fn do_upload(
   method: String,
   path: String,
   file: Dynamic,
+  is_photo: Bool,
   done: fn(Int, String) -> Nil,
 ) -> Nil
 

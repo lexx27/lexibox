@@ -532,7 +532,8 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
             http.Post,
             "/api/items/" <> item.id <> "/photos",
             list.map(photos, fn(photo) { photo.0 }),
-            ApiAddedPhotos(item, _),
+            photos: True,
+            to_msg: ApiAddedPhotos(item, _),
           ),
         )
         Error("unauthorised"), _ -> #(signed_out(model), effect.none())
@@ -591,7 +592,8 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           http.Post,
           "/api/items/" <> item_id <> "/photos",
           files,
-          ApiSaved(
+          photos: True,
+          to_msg: ApiSaved(
             case files {
               [_] -> "Photo added."
               _ -> int.to_string(list.length(files)) <> " photos added."
@@ -610,7 +612,8 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           http.Post,
           "/api/items/" <> item.id <> "/files?name=" <> uri.percent_encode(name),
           [file],
-          ApiSaved(
+          photos: False,
+          to_msg: ApiSaved(
             "Added " <> name <> " to " <> item.name <> ".",
             FocusOn("file"),
             _,
